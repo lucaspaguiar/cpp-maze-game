@@ -60,36 +60,67 @@ jobs:
             build/MazeGame-*.tar.gz
           if-no-files-found: error
 
+  # Publishes a GitHub release when master (or a pushed v* tag) has a VERSION
+  # in CMakeLists.txt that hasn't been released yet. Releasing = merging a PR
+  # that bumps VERSION. Pushes to master with an already-released VERSION skip.
   release:
     name: Publish release
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: >-
+      github.event_name == 'push' &&
+      (github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/v'))
     needs: build
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    concurrency:
+      group: release
+      cancel-in-progress: false
 
     steps:
       - uses: actions/checkout@v4
 
-      - name: Check tag matches project version
+      - name: Decide whether to release
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           version=$(sed -nE 's/^project\(MazeGame VERSION ([0-9.]+).*/\1/p' CMakeLists.txt)
-          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+          if [ -z "$version" ]; then
+            echo "::error::Could not read VERSION from CMakeLists.txt"
+            exit 1
+          fi
+          tag="v$version"
+
+          if [ "$GITHUB_REF_TYPE" = "tag" ] && [ "$GITHUB_REF_NAME" != "$tag" ]; then
             echo "::error::Tag $GITHUB_REF_NAME does not match VERSION $version in CMakeLists.txt"
             exit 1
           fi
 
+          if gh release view "$tag" > /dev/null 2>&1; then
+            echo "Release $tag already exists, nothing to publish."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "Publishing $tag from $GITHUB_SHA."
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
       - uses: actions/download-artifact@v4
+        if: steps.version.outputs.publish == 'true'
         with:
           path: dist
           merge-multiple: true
 
       - name: Create GitHub release
+        if: steps.version.outputs.publish == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
         run: |
           ls -l dist
-          gh release create "$GITHUB_REF_NAME" dist/* \
-            --title "a-Maze'n Game $GITHUB_REF_NAME" \
+          # Creates the tag on this commit if it doesn't exist yet.
+          gh release create "$TAG" dist/* \
+            --target "$GITHUB_SHA" \
+            --title "a-Maze'n Game $TAG" \
             --notes-file .github/release-notes.md \
             --generate-notes
