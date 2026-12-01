@@ -1,5 +1,10 @@
 cmake_minimum_required(VERSION 3.28)
-project(MazeGame LANGUAGES CXX)
+
+# Must be set before project(). Universal (arm64 + x86_64) builds are chosen in
+# CI with -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64".
+set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "Minimum macOS version")
+
+project(MazeGame VERSION 1.0.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -16,6 +21,9 @@ foreach(config Debug Release RelWithDebInfo MinSizeRel)
     set(CMAKE_RUNTIME_OUTPUT_DIRECTORY_${config_upper} ${CMAKE_BINARY_DIR}/bin)
 endforeach()
 
+# Link the MSVC runtime statically so players don't need the VC++ Redistributable.
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+
 # --- Dependencies -----------------------------------------------------------
 include(FetchContent)
 
@@ -28,6 +36,10 @@ FetchContent_Declare(SFML
 set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
 set(SFML_BUILD_AUDIO OFF CACHE BOOL "" FORCE)
 set(SFML_BUILD_NETWORK OFF CACHE BOOL "" FORCE)
+set(SFML_USE_STATIC_STD_LIBS ON CACHE BOOL "" FORCE)
+# Build FreeType and HarfBuzz from source and link them in, so the Linux build
+# doesn't need them installed (macOS and Windows already do this by default).
+set(SFML_USE_SYSTEM_DEPS OFF CACHE BOOL "" FORCE)
 
 FetchContent_Declare(tinyxml2
     GIT_REPOSITORY https://github.com/leethomason/tinyxml2.git
@@ -55,6 +67,11 @@ add_executable(MazeGame
     src/Stair.cpp
     src/Background.cpp)
 
+if(WIN32)
+    enable_language(RC)
+    target_sources(MazeGame PRIVATE packaging/MazeGame.rc)
+endif()
+
 target_link_libraries(MazeGame PRIVATE SFML::Graphics tinyxml2::tinyxml2)
 
 if(MSVC)
@@ -69,7 +86,50 @@ if(WIN32)
     target_link_libraries(MazeGame PRIVATE SFML::Main)
 endif()
 
-# Copy the game data next to the executable after every build.
+if(APPLE)
+    # A double-clickable MazeGame.app with the game data in Contents/Resources.
+    set_source_files_properties(packaging/MazeGame.icns PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
+    target_sources(MazeGame PRIVATE packaging/MazeGame.icns)
+    set_target_properties(MazeGame PROPERTIES
+        MACOSX_BUNDLE TRUE
+        MACOSX_BUNDLE_BUNDLE_NAME "a-Maze'n Game"
+        MACOSX_BUNDLE_GUI_IDENTIFIER "io.github.lucaspaguiar.mazegame"
+        MACOSX_BUNDLE_ICON_FILE MazeGame.icns
+        MACOSX_BUNDLE_BUNDLE_VERSION ${PROJECT_VERSION}
+        MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION})
+    set(ASSETS_OUTPUT_DIR $<TARGET_BUNDLE_CONTENT_DIR:MazeGame>/Resources/assets)
+else()
+    set(ASSETS_OUTPUT_DIR $<TARGET_FILE_DIR:MazeGame>/assets)
+endif()
+
+# Copy the game data next to the executable (or into the app bundle) after every build.
 add_custom_command(TARGET MazeGame POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy_directory
-            ${CMAKE_SOURCE_DIR}/assets $<TARGET_FILE_DIR:MazeGame>/assets)
+    COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_SOURCE_DIR}/assets ${ASSETS_OUTPUT_DIR})
+
+# --- Packaging (cpack) --------------------------------------------------------
+if(APPLE)
+    install(TARGETS MazeGame BUNDLE DESTINATION .)
+    install(DIRECTORY assets/ DESTINATION MazeGame.app/Contents/Resources/assets)
+else()
+    install(TARGETS MazeGame RUNTIME DESTINATION .)
+    install(DIRECTORY assets/ DESTINATION assets)
+endif()
+install(FILES README.md DESTINATION .)
+
+if(WIN32)
+    set(PACKAGE_PLATFORM windows-x64)
+    set(CPACK_GENERATOR ZIP)
+elseif(APPLE)
+    set(PACKAGE_PLATFORM macos-universal)
+    set(CPACK_GENERATOR DragNDrop)
+    set(CPACK_DMG_VOLUME_NAME "a-Maze'n Game")
+else()
+    set(PACKAGE_PLATFORM linux-x64)
+    set(CPACK_GENERATOR TGZ)
+endif()
+
+set(CPACK_PACKAGE_NAME MazeGame)
+set(CPACK_PACKAGE_VENDOR "Lucas Aguiar")
+set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "A small top-down dungeon crawler")
+set(CPACK_PACKAGE_FILE_NAME "MazeGame-${PROJECT_VERSION}-${PACKAGE_PLATFORM}")
+include(CPack)

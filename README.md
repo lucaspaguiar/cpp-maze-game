@@ -4,6 +4,10 @@ A small top-down dungeon crawler written in C++ with [SFML 3](https://www.sfml-d
 
 ![Level 1](docs/screenshot.png)
 
+## Download
+
+Ready-to-play builds for Windows, macOS and Linux are on the [Releases page](https://github.com/lucaspaguiar/cpp-maze-game/releases/latest). The release notes explain how to open each one.
+
 ## Controls
 
 | Key | Action |
@@ -36,21 +40,36 @@ Install the Xcode command line tools and CMake (for example `xcode-select --inst
 ```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --parallel
-./build/bin/MazeGame
+open build/bin/MazeGame.app
 ```
 
 ### Linux
 
-On Linux, SFML uses the system's libraries. On Debian/Ubuntu:
+On Debian/Ubuntu, install the X11 and OpenGL headers first:
 
 ```bash
 sudo apt install build-essential cmake git libxrandr-dev libxcursor-dev libxi-dev libudev-dev \
-  libgl1-mesa-dev libegl1-mesa-dev libfreetype-dev libharfbuzz-dev
+  libgl1-mesa-dev libegl1-mesa-dev
 ```
 
-Then build the same way as on macOS.
+Then build and run:
 
-The game data is copied to `build/bin/assets` next to the executable, so you can start the game from any folder.
+```bash
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --parallel
+./build/bin/MazeGame
+```
+
+The game data is copied to `build/bin/assets` next to the executable (on macOS, into `build/bin/MazeGame.app`), so you can start the game from any folder.
+
+To make a download package (`.zip` on Windows, `.dmg` on macOS, `.tar.gz` on Linux), run `cpack -C Release` inside `build/`.
+
+## Releasing
+
+1. Bump `VERSION` in the `project()` line of `CMakeLists.txt`.
+2. Push a matching tag, e.g. `git tag v1.1.0 && git push origin v1.1.0`.
+
+CI builds every platform and publishes a GitHub release with the packages attached.
 
 ## Making levels
 
