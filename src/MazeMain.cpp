@@ -79,7 +79,7 @@ int main(int argc, char *argv[])
 	sf::Image sheet;
 	if (sheet.loadFromFile(assets / "maze_game_sprite.png"))
 	{
-		sf::Image icon({ 16, 16 });
+		sf::Image icon(sf::Vector2u(16, 16), sf::Color::Transparent);
 		if (icon.copy(sheet, { 0, 0 }, sf::IntRect({ 192, 0 }, { 16, 16 })))
 		{
 			window.setIcon(icon);
