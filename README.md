@@ -66,10 +66,10 @@ To make a download package (`.zip` on Windows, `.dmg` on macOS, `.tar.gz` on Lin
 
 ## Releasing
 
-1. Bump `VERSION` in the `project()` line of `CMakeLists.txt`.
-2. Push a matching tag, e.g. `git tag v1.1.0 && git push origin v1.1.0`.
+1. Open a PR that bumps `VERSION` in the `project()` line of `CMakeLists.txt` (e.g. `1.0.0` → `1.1.0`).
+2. Merge it.
 
-CI builds every platform and publishes a GitHub release with the packages attached.
+CI builds every platform, then creates the `v1.1.0` tag and a GitHub release with the packages attached. Pushes to `master` whose version is already released just build. Pushing a `vX.Y.Z` tag by hand also works, as long as it matches `VERSION`.
 
 ## Making levels
 
