@@ -1,41 +1,24 @@
 #include "Trap.h"
 
-Trap::Trap(sf::Vector2f pos, sf::Vector2f size, unsigned int id, TileSet *t, float damaage)
+Trap::Trap(sf::Vector2f pos, sf::Vector2f size, unsigned int id, const TileSet *t, float damage)
 	: GameEntity(pos, size)
-	, m_gid(id)
-	, m_fired_gid(257)
 	, m_tileSet(t)
-	, m_damage(damaage)
-	, m_fired(false)
+	, m_gid(id)
+	, m_damage(damage)
 {
 }
 
-Trap::~Trap()
+void Trap::TrapCollisionResolution(Player &p)
 {
-}
-
-void Trap::TrapCollisionResolution(Player *p)
-{
-	if (!m_fired)
+	if (!m_fired && GetBoundingBox().findIntersection(p.GetBoundingBox()))
 	{
-		if (GetBoundingBox().intersects(p->GetBoundingBox()))
-		{
-			//Attack player
-			p->TakeDamage(m_damage);
-		
-			//Set Tile to Fired
-			m_gid = m_fired_gid;
-
-			m_fired = true;
-		}
+		p.TakeDamage(m_damage);
+		m_gid = FIRED_GID;
+		m_fired = true;
 	}
 }
 
-void Trap::draw(sf::RenderTarget& target, sf::RenderStates states) const {
-	if (m_gid > 0)
-	{
-		sf::Sprite &s = m_tileSet->getSprite(m_gid);
-		s.setPosition(m_position.x, m_position.y);
-		target.draw(s, states);
-	}	
+void Trap::draw(sf::RenderTarget &target, sf::RenderStates states) const
+{
+	m_tileSet->drawTile(target, states, m_gid, m_position);
 }

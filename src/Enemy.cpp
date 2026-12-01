@@ -1,118 +1,154 @@
 #include "Enemy.h"
-#include <iostream>
+#include <SFML/Graphics/RectangleShape.hpp>
 
-Enemy::Enemy(sf::Vector2f pos, sf::Vector2f size, TileSet *t, float chase, float patrol, float sight, float health, float damage, float iddle_time)
+Enemy::Enemy(sf::Vector2f pos, sf::Vector2f size, const TileSet *t, const EnemyStats &stats, const EnemySprites &sprites)
 	: GameEntity(pos, size)
-	, m_speed(patrol)
-	, m_chase_speed(chase)
 	, m_tileSet(t)
-	, m_patrol_speed(patrol)
-	, m_range_sight(sight)
-	, m_health(health)
-	, m_damage(damage)
-	, m_idle_time(iddle_time)
-	, m_idle_timer(0.0f)
-	, m_show_sight(false)
-	, m_player_in_sight(false)
+	, m_stats(stats)
+	, m_sprites(sprites)
+	, m_speed(stats.patrol_speed)
+	, m_health(stats.health)
 {
-	SetDirection(GameEntity::Direction::SOUTH);
+	SetDirection(GameEntity::SOUTH);
 }
 
-Enemy::~Enemy()
+void Enemy::Update(float delta, std::mt19937 &rng)
 {
-}
-
-void Enemy::EnemyCollisionResolution(Player *p)
-{
-	if (GetBoundingBox().intersects(p->GetBoundingBox()))
+	if (m_player_in_sight)
 	{
-		//Attack player
-		p->TakeDamage(m_damage);
+		m_AI_state = ATTACK;
+	}
 
+	switch (m_AI_state)
+	{
+	case IDLE:
+		m_speed = 0.0f;
+		m_idle_timer += delta;
+
+		if (m_idle_timer > m_stats.idle_time)
+		{
+			// Pick one of the three other directions.
+			m_idle_timer = 0.0f;
+			m_AI_state = PATROL;
+			std::uniform_int_distribution<int> pick(1, 3);
+			SetDirection((static_cast<int>(m_direction_enum) + pick(rng)) % 4);
+		}
+		break;
+	case PATROL:
+		m_speed = m_stats.patrol_speed;
+		break;
+	case ATTACK:
+		m_speed = m_stats.chase_speed;
+		break;
+	}
+
+	m_position += m_direction * m_speed * delta;
+}
+
+void Enemy::EnemyCollisionResolution(Player &p)
+{
+	if (GetBoundingBox().findIntersection(p.GetBoundingBox()))
+	{
+		// Enemies sacrifice themselves when they hit the player.
+		p.TakeDamage(m_stats.damage);
 		TakeDamage(m_health);
 	}
 }
 
-void Enemy::EnemySight(Player *p, std::vector<Wall> &obst)
+sf::FloatRect Enemy::SightLine() const
 {
-	bool isPlayerInSight = false;
-
+	const float range = m_stats.sight_range;
 	sf::Vector2f pos = GetCenter();
-	sf::Vector2f siz(m_range_sight, 1);
+	sf::Vector2f size(range, 1.0f);
 
 	switch (m_direction_enum)
 	{
-	case Enemy::NORTH:
-		siz = sf::Vector2f(1, m_range_sight);
-		pos.y -= siz.y;
+	case NORTH:
+		size = { 1.0f, range };
+		pos.y -= range;
 		break;
-	case Enemy::SOUTH:
-		siz = sf::Vector2f(1, m_range_sight);
+	case SOUTH:
+		size = { 1.0f, range };
 		break;
-	case Enemy::EAST:
+	case EAST:
 		break;
-	case Enemy::WEST:
-		pos.x -= siz.x;
+	case WEST:
+		pos.x -= range;
 		break;
 	}
 
-	sf::FloatRect line(pos, siz);
-	float player_dist = 0.0f;
-	std::vector<float> obj_dist;
-	if (line.intersects(p->GetBoundingBox()))
-	{
-		//Check Dist From Enemy To Player
+	return sf::FloatRect(pos, size);
+}
+
+void Enemy::EnemySight(const Player &p, const std::vector<Wall> &walls, const std::vector<Door> &doors)
+{
+	const sf::FloatRect line = SightLine();
+	const sf::FloatRect self = GetBoundingBox();
+
+	// Gap between this enemy and `r`, measured along the facing direction.
+	auto distanceTo = [&](const sf::FloatRect &r) {
 		switch (m_direction_enum)
 		{
-		case Enemy::NORTH:
-			player_dist = GetBoundingBox().top - (p->GetBoundingBox().top + p->GetBoundingBox().height);
-			break;
-		case Enemy::SOUTH:
-			player_dist = p->GetBoundingBox().top - (GetBoundingBox().top + GetBoundingBox().height);
-			break;
-		case Enemy::EAST:
-			player_dist = p->GetBoundingBox().left - (GetBoundingBox().left + GetBoundingBox().width);
-			break;
-		case Enemy::WEST:
-			player_dist = GetBoundingBox().left - (p->GetBoundingBox().left + p->GetBoundingBox().width);
-			break;
+		case NORTH: return self.position.y - (r.position.y + r.size.y);
+		case SOUTH: return r.position.y - (self.position.y + self.size.y);
+		case EAST:  return r.position.x - (self.position.x + self.size.x);
+		case WEST:  return self.position.x - (r.position.x + r.size.x);
 		}
+		return 0.0f;
+	};
 
-		//Check Dist From Enemy to sight obstacles
-		for (int i = 0; i < obst.size(); i++)
-		{
-			sf::FloatRect area;
-			if (line.intersects(obst[i].GetBoundingBox(), area))
-			{
-				//Check Dist From Enemy To Player
-				switch (m_direction_enum)
-				{
-				case Enemy::NORTH:
-					obj_dist.push_back(GetBoundingBox().top - (obst[i].GetBoundingBox().top + obst[i].GetBoundingBox().height));
-					break;
-				case Enemy::SOUTH:
-					obj_dist.push_back(obst[i].GetBoundingBox().top - (GetBoundingBox().top + GetBoundingBox().height));
-					break;
-				case Enemy::EAST:
-					obj_dist.push_back(obst[i].GetBoundingBox().left - (GetBoundingBox().left + GetBoundingBox().width));
-					break;
-				case Enemy::WEST:
-					obj_dist.push_back(GetBoundingBox().left - (obst[i].GetBoundingBox().left + obst[i].GetBoundingBox().width));
-					break;
-				}
-			}
-		}
+	m_player_in_sight = false;
+	if (!line.findIntersection(p.GetBoundingBox()))
+	{
+		return;
+	}
 
-		isPlayerInSight = true;
-		//Compare distances
-		for (int i = 0; i < obj_dist.size(); i++)
+	const float player_dist = distanceTo(p.GetBoundingBox());
+	auto blocks = [&](const sf::FloatRect &r) {
+		return line.findIntersection(r) && distanceTo(r) < player_dist;
+	};
+
+	for (const Wall &w : walls)
+	{
+		if (blocks(w.GetBoundingBox()))
 		{
-			if (obj_dist[i] < player_dist)
-			{
-				isPlayerInSight = false;
-			}
+			return;
 		}
 	}
 
-	m_player_in_sight = isPlayerInSight;
+	for (const Door &d : doors)
+	{
+		if (!d.isOpened() && blocks(d.GetBoundingBox()))
+		{
+			return;
+		}
+	}
+
+	m_player_in_sight = true;
+}
+
+unsigned int Enemy::CurrentGid() const
+{
+	switch (m_direction_enum)
+	{
+	case NORTH: return m_sprites.north;
+	case SOUTH: return m_sprites.south;
+	case EAST:  return m_sprites.east;
+	case WEST:  return m_sprites.west;
+	}
+	return m_sprites.south;
+}
+
+void Enemy::draw(sf::RenderTarget &target, sf::RenderStates states) const
+{
+	if (m_show_sight)
+	{
+		const sf::FloatRect sight = SightLine();
+		sf::RectangleShape line(sight.size);
+		line.setFillColor(sf::Color::Red);
+		line.setPosition(sight.position);
+		target.draw(line, states);
+	}
+
+	m_tileSet->drawTile(target, states, CurrentGid(), m_position);
 }

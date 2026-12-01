@@ -1,79 +1,71 @@
 #include "Player.h"
+#include <algorithm>
 
-Player::Player(sf::Vector2f pos, sf::Vector2f size, float speed, float health, TileSet *t)
+Player::Player(sf::Vector2f pos, sf::Vector2f size, float speed, float health, const TileSet *t)
 	: GameEntity(pos, size)
-	, m_speed(speed)
 	, m_tileSet(t)
-	, m_gid(13)
-	, m_keys(0)
+	, m_speed(speed)
 	, m_health(health)
+	, m_max_health(health)
 {
 }
 
-Player::~Player()
+void Player::Move(GameEntity::Direction d, float delta)
 {
-}
-
-void Player::Move(float delta) 
-{
+	SetDirection(d);
+	UpdateSprite();
 	m_position += m_direction * m_speed * delta;
 }
 
-void Player::SetupAnimation(float delta)
+void Player::UpdateSprite()
 {
 	switch (m_direction_enum)
 	{
-	case Player::NORTH:
-		m_gid = m_north_gid;		
+	case NORTH:
+		m_gid = NORTH_GID;
 		break;
-	case Player::SOUTH:
-		m_gid = m_south_gid;		
+	case SOUTH:
+		m_gid = SOUTH_GID;
 		break;
-	case Player::EAST:
-		m_gid = m_east_gid;		
+	case EAST:
+		m_gid = EAST_GID;
 		break;
-	case Player::WEST:
-		m_gid = m_west_gid;		
+	case WEST:
+		m_gid = WEST_GID;
 		break;
 	}
 }
 
 void Player::PlayerDoorCollisionResolution(Door &door)
 {
-	if (!door.isOpened())
+	if (!door.isOpened() && m_keys > 0)
 	{
-		if (m_keys > 0)
-		{
-			m_keys--;
-			door.SetOpen();
-		}
-	}	
+		m_keys--;
+		door.SetOpen();
+	}
 }
 
 void Player::PlayerPotionCollisionResolution(Potion &potion)
 {
-	if (GetBoundingBox().intersects(potion.GetBoundingBox()))
+	// Potions are left on the floor when the player is already at full health.
+	if (m_health < m_max_health && GetBoundingBox().findIntersection(potion.GetBoundingBox()))
 	{
-		if (m_health < 100.0f)
-		{
-			m_health += potion.RestoreHealth();
-			
-			if (m_health > 100.0f) m_health = 100.0f;
-		}
+		m_health = std::min(m_health + potion.RestoreHealth(), m_max_health);
 	}
 }
 
 void Player::PlayerKeyCollisionResolution(Key &key)
 {
-	if (GetBoundingBox().intersects(key.GetBoundingBox()))
+	if (GetBoundingBox().findIntersection(key.GetBoundingBox()))
 	{
 		m_keys += key.PickUpKey();
 	}
 }
 
-void Player::draw(sf::RenderTarget &target, sf::RenderStates states) const 
+void Player::draw(sf::RenderTarget &target, sf::RenderStates states) const
 {
-	sf::Sprite &s = m_tileSet->getSprite(m_gid);
-	s.setPosition(m_position.x, m_position.y);
-	target.draw(s, states);
+	if (m_tileSet)
+	{
+		m_tileSet->drawTile(target, states, m_gid, m_position);
+	}
 }

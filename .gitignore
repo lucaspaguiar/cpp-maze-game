@@ -30,3 +30,9 @@
 *.exe
 *.out
 *.app
+
+# CMake build output
+build/
+.vs/
+.vscode/
+.DS_Store
