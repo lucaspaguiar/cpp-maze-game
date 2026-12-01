@@ -1,48 +1,41 @@
 #pragma once
-#include <SFML/Graphics.hpp>
+#include "Door.h"
 #include "GameEntity.h"
-#include "TileSet.h"
-#include "Chest.h"
 #include "Key.h"
 #include "Potion.h"
-#include "Door.h"
+#include "TileSet.h"
 
 class Player :
 	public GameEntity
 {
 public:
-	Player(sf::Vector2f pos, sf::Vector2f size, float speed, float health, TileSet *t);
-	virtual ~Player();
+	Player(sf::Vector2f pos, sf::Vector2f size, float speed, float health, const TileSet *t);
 
-	void Move(float delta);
-	void TakeDamage(float d) { m_health -= d;  }
-	void SetTileSet(TileSet *t) { m_tileSet = t; }	
+	// Faces `d` and moves one step in that direction.
+	void Move(GameEntity::Direction d, float delta);
+	void TakeDamage(float d) { m_health -= d; }
+	void SetTileSet(const TileSet *t) { m_tileSet = t; }
 
-	void PlayerBoxesCollisionResolution(Chest &chest);
 	void PlayerPotionCollisionResolution(Potion &potion);
 	void PlayerKeyCollisionResolution(Key &key);
-	void PlayerDoorCollisionResolution(Door &door);	
+	void PlayerDoorCollisionResolution(Door &door);
 
-	int GetHealth() { return (int) m_health;  }
-	int GetKey() { return m_keys;  }
-
-protected:
-	unsigned int m_keys
-		, m_gid
-		, m_north_gid = 73
-		, m_south_gid = 13
-		, m_east_gid = 53
-		, m_west_gid = 33;
-	
-
-	TileSet *m_tileSet;
-	
-	float m_speed
-		, m_health;
-
-	void SetupAnimation(float delta);
+	int GetHealth() const { return static_cast<int>(m_health); }
+	unsigned int GetKeys() const { return m_keys; }
 
 private:
-	virtual void draw(sf::RenderTarget &target, sf::RenderStates states) const;	
-};
+	static constexpr unsigned int NORTH_GID = 73;
+	static constexpr unsigned int SOUTH_GID = 13;
+	static constexpr unsigned int EAST_GID = 53;
+	static constexpr unsigned int WEST_GID = 33;
 
+	const TileSet *m_tileSet;
+	unsigned int m_keys = 0;
+	unsigned int m_gid = SOUTH_GID;
+	float m_speed;
+	float m_health;
+	float m_max_health;
+
+	void UpdateSprite();
+	void draw(sf::RenderTarget &target, sf::RenderStates states) const override;
+};

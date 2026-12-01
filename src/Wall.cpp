@@ -1,21 +1,13 @@
 #include "Wall.h"
 
-Wall::Wall(sf::Vector2f pos, sf::Vector2f size, unsigned int id, TileSet *t)
+Wall::Wall(sf::Vector2f pos, sf::Vector2f size, unsigned int id, const TileSet *t)
 	: GameEntity(pos, size)
-	, m_id(id)
 	, m_tileSet(t)
+	, m_id(id)
 {
 }
 
-Wall::~Wall()
+void Wall::draw(sf::RenderTarget &target, sf::RenderStates states) const
 {
-}
-
-void Wall::draw(sf::RenderTarget& target, sf::RenderStates states) const {
-	if (m_id > 0)
-	{
-		sf::Sprite &s = m_tileSet->getSprite(m_id);
-		s.setPosition(m_position.x, m_position.y);	
-		target.draw(s, states);
-	}
+	m_tileSet->drawTile(target, states, m_id, m_position);
 }

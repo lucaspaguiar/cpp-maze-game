@@ -1,25 +1,21 @@
 #pragma once
-#include <vector>
-#include <SFML\Graphics.hpp>
-#include "TileSet.h"
 #include "GameEntity.h"
+#include "TileSet.h"
 
 class Potion :
 	public GameEntity
 {
 public:
-	Potion(sf::Vector2f pos, sf::Vector2f size, unsigned int id, TileSet *t, float restore_health);
-	virtual ~Potion();
+	Potion(sf::Vector2f pos, sf::Vector2f size, unsigned int id, const TileSet *t, float restore_health);
 
-	bool isConsumed() { return m_isConsumed; }	
+	bool isConsumed() const { return m_isConsumed; }
 	float RestoreHealth();
 
 private:
-	TileSet *m_tileSet;
+	const TileSet *m_tileSet;
 	unsigned int m_gid;
-	bool m_isConsumed;
+	bool m_isConsumed = false;
 	float m_restore_health;
 
-	virtual void draw(sf::RenderTarget& target, sf::RenderStates states) const;
+	void draw(sf::RenderTarget &target, sf::RenderStates states) const override;
 };
-

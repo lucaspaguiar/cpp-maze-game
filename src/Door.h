@@ -1,25 +1,22 @@
 #pragma once
-#include <vector>
-#include <SFML\Graphics.hpp>
-#include "TileSet.h"
 #include "GameEntity.h"
+#include "TileSet.h"
 
 class Door :
 	public GameEntity
 {
 public:
-	Door(sf::Vector2f pos, sf::Vector2f size, unsigned int id, TileSet *t);
-	virtual ~Door();
+	Door(sf::Vector2f pos, sf::Vector2f size, unsigned int id, const TileSet *t);
 
-	bool isOpened() { return opened; }
-	void SetOpen() { m_gid = m_opened_gid;  opened = true; }	
+	bool isOpened() const { return m_opened; }
+	void SetOpen() { m_gid = OPENED_GID; m_opened = true; }
 
 private:
-	TileSet *m_tileSet;
-	unsigned int m_gid
-		, m_opened_gid;
-	bool opened;
+	static constexpr unsigned int OPENED_GID = 229;
 
-	virtual void draw(sf::RenderTarget& target, sf::RenderStates states) const;
+	const TileSet *m_tileSet;
+	unsigned int m_gid;
+	bool m_opened = false;
+
+	void draw(sf::RenderTarget &target, sf::RenderStates states) const override;
 };
-
