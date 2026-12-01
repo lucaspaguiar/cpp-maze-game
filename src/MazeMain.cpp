@@ -19,12 +19,15 @@ namespace
 	// Levels are played in order and loop back to the first. Add new .tmx files here.
 	const std::array<const char *, 2> LEVELS = { "maze_game_level_1.tmx", "maze_game_level_2.tmx" };
 
-	// Finds the assets folder next to the executable, falling back to the working directory.
+	// Finds the assets folder next to the executable or inside the macOS app
+	// bundle, falling back to the working directory.
 	fs::path findAssetsDir(const char *argv0)
 	{
 		std::error_code ec;
 		const fs::path exeDir = fs::absolute(argv0, ec).parent_path();
-		for (const fs::path &candidate : { exeDir / "assets", fs::current_path(ec) / "assets" })
+		for (const fs::path &candidate : { exeDir / "assets",
+										   exeDir / ".." / "Resources" / "assets",
+										   fs::current_path(ec) / "assets" })
 		{
 			if (fs::exists(candidate / LEVELS[0], ec))
 			{
@@ -71,6 +74,17 @@ int main(int argc, char *argv[])
 	sf::RenderWindow window(sf::VideoMode({ WINDOW_WIDTH, WINDOW_HEIGHT }), "a-Maze'n Game");
 	window.setFramerateLimit(60);
 	window.setKeyRepeatEnabled(false);
+
+	// Window/taskbar icon: the player sprite (tile 13, facing south).
+	sf::Image sheet;
+	if (sheet.loadFromFile(assets / "maze_game_sprite.png"))
+	{
+		sf::Image icon({ 16, 16 });
+		if (icon.copy(sheet, { 0, 0 }, sf::IntRect({ 192, 0 }, { 16, 16 })))
+		{
+			window.setIcon(icon);
+		}
+	}
 
 	sf::Clock clock;
 	float accumulator = 0.0f;
